@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Lifeline — Emergency Blood Donor Network</title>
+    <meta name="description" content="Real-Time Emergency Blood Donation & Rapid Matching Platform" />
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            colors: {
+              blood: {
+                50: '#fff1f2',
+                100: '#ffe4e6',
+                500: '#f43f5e',
+                600: '#e11d48',
+                700: '#be123c',
+                800: '#9f1239',
+                900: '#881337',
+                950: '#4c0519',
+              },
+              dark: {
+                900: '#0b0f19',
+                800: '#111827',
+                700: '#1f2937',
+              }
+            },
+            fontFamily: {
+              outfit: ['Outfit', 'sans-serif'],
+              sans: ['Plus Jakarta Sans', 'sans-serif'],
+            }
+          }
+        }
+      }
+    </script>
+
+    <!-- Global Styling for Glassmorphism & Custom Scrollbar -->
+    <style>
+      body {
+        font-family: 'Plus Jakarta Sans', sans-serif;
+        background-color: #0b0f19;
+        color: #f3f4f6;
+      }
+      h1, h2, h3, h4, h5, h6, .font-heading {
+        font-family: 'Outfit', sans-serif;
+      }
+      .glass-card {
+        background: rgba(17, 24, 39, 0.7);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+      }
+      .glass-modal {
+        background: rgba(11, 15, 25, 0.92);
+        backdrop-filter: blur(24px);
+        border: 1px solid rgba(244, 63, 94, 0.2);
+      }
+      .glow-red {
+        box-shadow: 0 0 25px -5px rgba(225, 29, 72, 0.4);
+      }
+      .glow-green {
+        box-shadow: 0 0 25px -5px rgba(16, 185, 129, 0.4);
+      }
+      ::-webkit-scrollbar {
+        width: 8px;
+      }
+      ::-webkit-scrollbar-track {
+        background: #0b0f19;
+      }
+      ::-webkit-scrollbar-thumb {
+        background: #1f2937;
+        border-radius: 4px;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background: #e11d48;
+      }
+    </style>
+
+    <!-- React 18, Babel, Socket.IO & Lucide CDN scripts -->
+    <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+  </head>
+  <body class="bg-dark-900 text-gray-100 min-h-screen selection:bg-blood-600 selection:text-white">
+    <div id="root"></div>
+
+    <!-- Main Entrypoint Script -->
+    <script type="text/babel" src="/src/App.jsx"></script>
+  </body>
+</html>
