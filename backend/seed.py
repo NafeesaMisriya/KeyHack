@@ -195,7 +195,16 @@ async def seed_database():
             last_donation_date=now - timedelta(days=91)
         )
 
-        session.add_all([d1, d2, d3, d4, d5, d6, d7, d8, d9, d10])
+        u11 = User(email="manualdemo@bloodnet.org", phone="+10000000012", password_hash=hash_password("manualpass123"), role="DONOR")
+        session.add(u11); await session.flush()
+        d11 = Donor(
+            user_id=u11.id, full_name="Maya Thomas (Manual Location Demo)", blood_group="A+",
+            latitude=9.9700, longitude=76.2890, address="Kakkanad, Kochi, Kerala",
+            gov_id_type="Aadhaar", gov_id_number_enc=encrypt_gov_id("AADHAAR777777"),
+            verification_status="VERIFIED", is_available=True, weight_kg=67.0
+        )
+
+        session.add_all([d1, d2, d3, d4, d5, d6, d7, d8, d9, d10, d11])
 
         # --- KOCHI REALISTIC SPATIAL MATCHING DONORS ---
         # 1. Universal Donor O- (0.5 km from Medical Trust Hospital, MG Road)
@@ -366,12 +375,12 @@ async def seed_database():
         # 4. BLOOD REQUESTS (COVERING ALL 10 TEST REQUEST SCENARIOS)
         # =============================================================
 
-        # Base Request 1: Sarah Connor (B+ OPEN for requestor1)
+        # Base Request 1: Sarah Connor (B+ OPEN for requestor1 at Metro City)
         req1_hash = generate_request_hash(requestor1.id, "Sarah Connor", "B+")
         req1 = BloodRequest(
             requestor_id=requestor1.id, patient_name="Sarah Connor", blood_group="B+",
-            units_needed=2, units_committed=0, units_fulfilled=0, hospital_name="Medical Trust Hospital",
-            latitude=9.9645, longitude=76.2860, urgency_level="NORMAL", status="OPEN",
+            units_needed=2, units_committed=0, units_fulfilled=0, hospital_name="Metro City General Hospital",
+            latitude=12.9716, longitude=77.5946, urgency_level="NORMAL", status="OPEN",
             emergency_activated=False, request_hash=req1_hash,
             blood_needed_by=now + timedelta(minutes=45),
             created_at=now, expires_at=now + timedelta(hours=24)
@@ -487,7 +496,17 @@ async def seed_database():
             created_at=now, expires_at=now + timedelta(hours=12)
         )
 
-        session.add_all([req1, req_k1, req_k2, req_k3, req_k4, req_k5, req_k6, req_k7, req_k8, req_k9, req_k10])
+        req_manual_hash = generate_request_hash(requestor1.id, "Manual Location Demo", "A+")
+        req_manual = BloodRequest(
+            requestor_id=requestor1.id, patient_name="Manual Location Demo", blood_group="A+",
+            units_needed=2, units_committed=0, units_fulfilled=0, hospital_name="Kakkanad General Hospital",
+            latitude=9.9700, longitude=76.2890, urgency_level="HIGH", status="OPEN",
+            emergency_activated=False, request_hash=req_manual_hash,
+            blood_needed_by=now + timedelta(hours=8),
+            created_at=now, expires_at=now + timedelta(hours=24)
+        )
+
+        session.add_all([req1, req_k1, req_k2, req_k3, req_k4, req_k5, req_k6, req_k7, req_k8, req_k9, req_k10, req_manual])
         await session.flush()
 
         # =============================================================
@@ -523,8 +542,12 @@ async def seed_database():
             request_id=req_k9.id, donor_id=dk6.id, distance_km=6.5, status="SENT",
             sent_at=now - timedelta(minutes=25)
         )
+        b_manual = BroadcastLog(
+            request_id=req_manual.id, donor_id=d11.id, distance_km=4.2, status="SENT",
+            sent_at=now - timedelta(minutes=8)
+        )
 
-        session.add_all([b_k1, b_k2, b_k3, b_k4, b_k5, b_k6, b_k7])
+        session.add_all([b_k1, b_k2, b_k3, b_k4, b_k5, b_k6, b_k7, b_manual])
 
         # =============================================================
         # 6. DONATIONS (VERIFIED, COMMITTED & REJECTED)

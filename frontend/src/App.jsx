@@ -201,58 +201,170 @@ const api = {
 const AuthContext = createContext(null);
 const SocketContext = createContext(null);
 
-// Device Geolocation Picker Component
+// Device & Manual Location Picker Component
 function LocationPicker({ lat, lng, address, onLocationChange }) {
+  const [mode, setMode] = useState('live'); // 'live' | 'manual'
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [geoStatus, setGeoStatus] = useState('');
+  const [manualAddress, setManualAddress] = useState(address || '');
+  const [manualLat, setManualLat] = useState(lat || 0.0);
+  const [manualLng, setManualLng] = useState(lng || 0.0);
+
+  useEffect(() => {
+    setManualAddress(address || '');
+    if (lat) setManualLat(lat);
+    if (lng) setManualLng(lng);
+  }, [address, lat, lng]);
 
   const handleUseCurrentLocation = () => {
     if (!navigator.geolocation) {
-      setError('Geolocation API is not supported by your browser. Typed addresses will be geocoded automatically.');
+      setError('Geolocation API is not supported by your browser. Please enter your location manually below.');
+      setMode('manual');
       return;
     }
 
     setLoading(true);
     setError('');
-    setGeoStatus('Acquiring device GPS coordinates...');
+    setGeoStatus('Acquiring live device GPS coordinates...');
 
     navigator.geolocation.getCurrentPosition(
       (position) => {
         const latitude = parseFloat(position.coords.latitude.toFixed(4));
         const longitude = parseFloat(position.coords.longitude.toFixed(4));
         onLocationChange({ latitude, longitude });
-        setGeoStatus(`📍 GPS Captured: ${latitude}, ${longitude}`);
+        setManualLat(latitude);
+        setManualLng(longitude);
+        setGeoStatus(`📍 Live GPS Captured: ${latitude}, ${longitude}`);
         setLoading(false);
       },
       (err) => {
         console.warn('Geolocation permission denied or failed:', err);
-        setError('Location permission denied or unavailable. Please type your street address below for automatic Nominatim geocoding.');
+        setError('Live location permission denied or unavailable. Switch to Manual Location below to enter street address or custom coordinates.');
         setGeoStatus('');
         setLoading(false);
+        setMode('manual');
       },
       { timeout: 10000, enableHighAccuracy: true }
     );
   };
 
+  const handleApplyManualLocation = () => {
+    const resolvedAddress = manualAddress.trim();
+    const latitude = parseFloat(manualLat) || 0.0;
+    const longitude = parseFloat(manualLng) || 0.0;
+
+    if (!resolvedAddress && latitude === 0.0 && longitude === 0.0) {
+      setError('Please enter a manual street address or latitude/longitude coordinates.');
+      return;
+    }
+
+    setError('');
+    if (latitude !== 0.0 || longitude !== 0.0) {
+      setGeoStatus(`📍 Manual Coordinates Set: ${latitude}, ${longitude}`);
+    } else {
+      setGeoStatus(`📍 Manual Location Set: ${resolvedAddress} (Nominatim geocoding active)`);
+    }
+
+    onLocationChange({ latitude, longitude, address: resolvedAddress });
+  };
+
   return (
-    <div className="space-y-2">
+    <div className="space-y-3 rounded-2xl border border-gray-800 bg-dark-950/80 p-3.5">
       <div className="flex items-center justify-between">
-        <label className="block text-xs font-semibold text-gray-300">Location Coordinates & Address</label>
-        <button
-          type="button"
-          onClick={handleUseCurrentLocation}
-          disabled={loading}
-          className="px-3 py-1 rounded-lg text-[11px] font-bold bg-sky-600/20 text-sky-400 hover:bg-sky-600/30 border border-sky-500/40 transition flex items-center space-x-1"
-        >
-          <span>{loading ? '⏳ Acquiring GPS...' : '📍 Use My Current Location'}</span>
-        </button>
+        <label className="block text-xs font-bold text-gray-200">Location Selection Option</label>
+        <div className="flex space-x-1.5 p-1 bg-dark-900 rounded-xl border border-gray-800 text-[11px]">
+          <button
+            type="button"
+            onClick={() => { setMode('live'); handleUseCurrentLocation(); }}
+            className={`px-2.5 py-1 rounded-lg font-bold transition ${
+              mode === 'live'
+                ? 'bg-sky-600 text-white shadow'
+                : 'text-gray-400 hover:text-white'
+            }`}
+          >
+            📍 Live GPS
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode('manual')}
+            className={`px-2.5 py-1 rounded-lg font-bold transition ${
+              mode === 'manual'
+                ? 'bg-blood-600 text-white shadow'
+                : 'text-gray-400 hover:text-white'
+            }`}
+          >
+            ✏️ Manual Location
+          </button>
+        </div>
       </div>
+
+      {mode === 'live' ? (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between text-xs">
+            <span className="text-gray-400">Capturing live browser position...</span>
+            <button
+              type="button"
+              onClick={handleUseCurrentLocation}
+              disabled={loading}
+              className="px-3 py-1 rounded-lg text-[11px] font-bold bg-sky-600/20 text-sky-400 hover:bg-sky-600/30 border border-sky-500/40 transition"
+            >
+              {loading ? '⏳ Locating...' : '🔄 Refresh Live GPS'}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-2.5 pt-1">
+          <div>
+            <label className="block text-[11px] font-semibold text-gray-400 mb-1">Manual Address / Landmark</label>
+            <input
+              type="text"
+              value={manualAddress}
+              onChange={(e) => setManualAddress(e.target.value)}
+              placeholder="e.g. Medical Trust Hospital, MG Road, Kochi"
+              className="w-full bg-dark-900 border border-gray-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-blood-500"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 text-xs">
+            <div>
+              <label className="block text-[10px] font-semibold text-gray-400 mb-1">Custom Latitude (Optional)</label>
+              <input
+                type="number"
+                step="0.0001"
+                value={manualLat}
+                onChange={(e) => setManualLat(parseFloat(e.target.value) || 0.0)}
+                placeholder="e.g. 9.9645"
+                className="w-full bg-dark-900 border border-gray-700 rounded-xl px-2.5 py-1.5 text-xs text-white font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-[10px] font-semibold text-gray-400 mb-1">Custom Longitude (Optional)</label>
+              <input
+                type="number"
+                step="0.0001"
+                value={manualLng}
+                onChange={(e) => setManualLng(parseFloat(e.target.value) || 0.0)}
+                placeholder="e.g. 76.2860"
+                className="w-full bg-dark-900 border border-gray-700 rounded-xl px-2.5 py-1.5 text-xs text-white font-mono"
+              />
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleApplyManualLocation}
+            className="w-full py-2 bg-blood-600 hover:bg-blood-700 text-white font-bold text-xs rounded-xl shadow transition"
+          >
+            ✓ Apply Manual Location
+          </button>
+        </div>
+      )}
 
       {geoStatus && (
         <div className="p-2 bg-emerald-950/60 border border-emerald-600/40 text-emerald-300 text-[11px] rounded-lg font-mono flex items-center justify-between">
           <span>{geoStatus}</span>
-          <span className="text-[10px] bg-emerald-900 px-1.5 py-0.5 rounded text-emerald-200">GPS Confirmed</span>
+          <span className="text-[10px] bg-emerald-900 px-1.5 py-0.5 rounded text-emerald-200">Confirmed</span>
         </div>
       )}
 
@@ -677,6 +789,7 @@ function EmergencyFastPathModal({ onClose, onSuccess }) {
     hospital_name: '',
     latitude: 0.0,
     longitude: 0.0,
+    location_query: '',
     contact_phone: '',
     blood_needed_by: '',
   });
@@ -798,7 +911,14 @@ function EmergencyFastPathModal({ onClose, onSuccess }) {
               lat={formData.latitude}
               lng={formData.longitude}
               address={formData.hospital_name}
-              onLocationChange={({ latitude, longitude }) => setFormData({ ...formData, latitude, longitude })}
+              onLocationChange={({ latitude, longitude, address }) =>
+                setFormData((prev) => ({
+                  ...prev,
+                  latitude,
+                  longitude,
+                  ...(address ? { hospital_name: address } : {}),
+                }))
+              }
             />
 
             <div>
@@ -1274,7 +1394,11 @@ function SignupPage({ loginUser, setActiveTab }) {
                 lat={lat}
                 lng={lng}
                 address={address}
-                onLocationChange={({ latitude, longitude }) => { setLat(latitude); setLng(longitude); }}
+                onLocationChange={({ latitude, longitude, address }) => {
+                  setLat(latitude);
+                  setLng(longitude);
+                  if (address) setAddress(address);
+                }}
               />
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -1994,7 +2118,14 @@ function CreateRequestModal({ onClose, onCreated }) {
             lat={formData.latitude}
             lng={formData.longitude}
             address={formData.hospital_name}
-            onLocationChange={({ latitude, longitude }) => setFormData({ ...formData, latitude, longitude })}
+            onLocationChange={({ latitude, longitude, address }) =>
+              setFormData((prev) => ({
+                ...prev,
+                latitude,
+                longitude,
+                ...(address ? { hospital_name: address } : {}),
+              }))
+            }
           />
 
           <div>
@@ -2088,6 +2219,10 @@ function AdminDashboardPage() {
         const res = await api.getAdminDonations('COMMITTED', page);
         setModalData(res.items || []);
         setModalTotal(res.total || 0);
+      } else if (type === 'all_donations') {
+        const res = await api.getAdminDonations('', page);
+        setModalData(res.items || []);
+        setModalTotal(res.total || 0);
       } else if (type === 'nearby') {
         const res = await api.getAdminNearbyDonors(nearbyLat, nearbyLng, nearbyRadius);
         setModalData(res);
@@ -2162,7 +2297,7 @@ function AdminDashboardPage() {
 
       {/* Interactive Stat Cards (Clickable Drill-Down) */}
       {telemetry && (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
           <div
             onClick={() => openDrillDownModal('pending_donors')}
             className="glass-card p-5 rounded-2xl border border-amber-500/30 hover:border-amber-500/60 cursor-pointer transition glow-amber group"
@@ -2204,11 +2339,23 @@ function AdminDashboardPage() {
             className="glass-card p-5 rounded-2xl border border-emerald-500/30 hover:border-emerald-500/60 cursor-pointer transition group"
           >
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-gray-400 group-hover:text-emerald-300">Total Donations</span>
-              <span className="text-xs">✅</span>
+              <span className="text-xs font-semibold text-gray-400 group-hover:text-emerald-300">Pending Verification</span>
+              <span className="text-xs">⏳</span>
             </div>
             <p className="text-3xl font-extrabold text-emerald-400 mt-2">{telemetry.total_donations_completed}</p>
             <span className="text-[10px] text-emerald-400/80 mt-1 block">Click to verify check-ins →</span>
+          </div>
+
+          <div
+            onClick={() => openDrillDownModal('all_donations')}
+            className="glass-card p-5 rounded-2xl border border-violet-500/30 hover:border-violet-500/60 cursor-pointer transition group"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-gray-400 group-hover:text-violet-300">All Donations</span>
+              <span className="text-xs">📊</span>
+            </div>
+            <p className="text-3xl font-extrabold text-violet-400 mt-2">{(telemetry.total_donations_completed || 0)}</p>
+            <span className="text-[10px] text-violet-400/80 mt-1 block">Click to view full list →</span>
           </div>
         </div>
       )}
@@ -2224,6 +2371,7 @@ function AdminDashboardPage() {
                   {activeModal === 'requests' && '🩸 Active Patient Requests (Priority Ranked)'}
                   {activeModal === 'broadcasts' && '📡 Sent Broadcast Logs'}
                   {activeModal === 'donations' && '✅ Check-in Verification Queue'}
+                  {activeModal === 'all_donations' && '📊 All Donations — Full Record'}
                   {activeModal === 'nearby' && '🌐 Pure Distance Nearby Donor Density Search (§1.4)'}
                 </h3>
                 <p className="text-xs text-gray-400">Total Records: {modalTotal}</p>
@@ -2375,6 +2523,46 @@ function AdminDashboardPage() {
                             <td className="py-2.5 text-emerald-400 font-mono">{b.distance_km} km</td>
                             <td className="py-2.5"><StatusBadge status={b.status} /></td>
                             <td className="py-2.5 text-gray-400">{new Date(b.sent_at).toLocaleTimeString()}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+
+                {activeModal === 'all_donations' && (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-gray-800 text-gray-400 font-semibold">
+                          <th className="pb-2 pr-4">Donor</th>
+                          <th className="pb-2 pr-4">Blood Group</th>
+                          <th className="pb-2 pr-4">Units</th>
+                          <th className="pb-2 pr-4">Status</th>
+                          <th className="pb-2 pr-4">Donated At</th>
+                          <th className="pb-2">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-800">
+                        {modalData.map((d) => (
+                          <tr key={d.id} className="hover:bg-dark-900/60 transition">
+                            <td className="py-2.5 pr-4 font-semibold text-white">{d.donor_name}</td>
+                            <td className="py-2.5 pr-4 font-bold text-blood-400">{d.donor_blood_group}</td>
+                            <td className="py-2.5 pr-4 text-gray-300 font-mono">{d.units_donated}</td>
+                            <td className="py-2.5 pr-4"><StatusBadge status={d.status} /></td>
+                            <td className="py-2.5 pr-4 text-gray-400">{d.donated_at ? new Date(d.donated_at).toLocaleString() : '—'}</td>
+                            <td className="py-2.5">
+                              {d.status === 'COMMITTED' ? (
+                                <button
+                                  onClick={() => handleVerifyDonation(d.id)}
+                                  className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg text-[11px] shadow"
+                                >
+                                  ✓ Verify
+                                </button>
+                              ) : (
+                                <span className="text-gray-600 text-[11px]">—</span>
+                              )}
+                            </td>
                           </tr>
                         ))}
                       </tbody>

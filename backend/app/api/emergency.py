@@ -19,6 +19,7 @@ from app.core.security import hash_password, verify_password, create_access_toke
 from app.services.matching import find_matching_donors
 from app.services.notifications import notification_provider
 from app.api.requests import generate_request_hash
+from app.services.geocoding import geocode_address_sync
 
 router = APIRouter(prefix="/api/emergency", tags=["Emergency Fast-Path"])
 
@@ -50,13 +51,26 @@ async def init_emergency_request(
     otp_code = "123456" if phone_clean.startswith("+1555") or phone_clean == "+1234567890" else str(random.randint(100000, 999999))
     otp_hashed = hash_password(otp_code)
 
+    latitude = payload.latitude
+    longitude = payload.longitude
+    location_query = (payload.location_query or payload.hospital_name).strip()
+
+    if latitude == 0.0 and longitude == 0.0:
+        coords = geocode_address_sync(location_query)
+        if not coords:
+            raise HTTPException(
+                status_code=400,
+                detail="Unable to resolve the supplied location to geographic coordinates. Please use your current location or enter a valid address."
+            )
+        latitude, longitude = coords
+
     draft_data = {
         "patient_name": payload.patient_name.strip(),
         "blood_group": payload.blood_group,
         "units_needed": payload.units_needed,
         "hospital_name": payload.hospital_name.strip(),
-        "latitude": payload.latitude,
-        "longitude": payload.longitude,
+        "latitude": latitude,
+        "longitude": longitude,
         "contact_phone": phone_clean
     }
 

@@ -471,6 +471,13 @@ def main():
     # ========================================================================
     print("\n[SECTION 14] Input Validation Edge Cases")
 
+    _, req1_res = request("/api/auth/login", "POST", {"email": "requestor@bloodnet.org", "password": "requestorpassword123"})
+    req1_token = req1_res.get("access_token")
+    _, d1_res = request("/api/auth/login", "POST", {"email": "donor1@bloodnet.org", "password": "donorpassword123"})
+    d1_token = d1_res.get("access_token")
+    _, admin_res = request("/api/auth/login", "POST", {"email": "admin@bloodnet.org", "password": "adminpassword123"})
+    admin_token = admin_res.get("access_token")
+
     code, _ = request("/api/requests", "POST", {
         "patient_name": "Bad Blood", "blood_group": "X+", "units_needed": 1,
         "hospital_name": "Test", "latitude": 10.0, "longitude": 10.0, "urgency_level": "NORMAL"

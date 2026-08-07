@@ -7,8 +7,9 @@ class EmergencyInitPayload(BaseModel):
     blood_group: str = Field(..., pattern=r"^(A\+|A\-|B\+|B\-|AB\+|AB\-|O\+|O\-)$")
     units_needed: int = Field(1, ge=1, le=20)
     hospital_name: str
-    latitude: float
-    longitude: float
+    latitude: float = 0.0
+    longitude: float = 0.0
+    location_query: Optional[str] = None
     contact_phone: str = Field(..., min_length=8, max_length=20)
 
 class EmergencyInitResponse(BaseModel):

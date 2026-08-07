@@ -1,12 +1,14 @@
+from datetime import datetime, timezone
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func
+from sqlalchemy import select, func, and_
 from app.core.database import get_db
 from app.models.user import User
 from app.models.donor import Donor
 from app.models.blood_request import BloodRequest
 from app.models.donation import Donation
+from app.models.broadcast_log import BroadcastLog
 from app.schemas.admin import DonorVerifyAction, SystemTelemetry
 from app.schemas.donor import DonorOut
 from app.schemas.request import BloodRequestOut
@@ -14,7 +16,7 @@ from app.api.auth import require_role
 from app.core.security import decrypt_gov_id
 from app.services.verification import mask_gov_id
 from app.services.notifications import notification_provider
-from app.services.matching import priority_score
+from app.services.matching import priority_score, find_matching_donors
 
 router = APIRouter(prefix="/api/admin", tags=["Admin"])
 
@@ -128,7 +130,9 @@ async def emergency_escalate(
     req.emergency_activated = True
     req.urgency_level = "CRITICAL_EMERGENCY"
     await db.commit()
+    await db.refresh(req)
 
+    # Fire escalation Socket.IO alert
     await notification_provider.send_escalation_alert({
         "requestId": req.id,
         "patientName": req.patient_name,
@@ -136,7 +140,46 @@ async def emergency_escalate(
         "reason": "Manually escalated by Admin"
     })
 
-    return {"message": f"Request {request_id} escalated to CRITICAL_EMERGENCY"}
+    # Auto-broadcast to matching donors within 25km immediately
+    now = datetime.now(timezone.utc)
+    matches = await find_matching_donors(db, req, max_radius_km=25.0)
+    notified_donor_user_ids = []
+    notified_count = 0
+    for donor, dist, score in matches:
+        stmt_log = select(BroadcastLog).where(
+            and_(BroadcastLog.request_id == req.id, BroadcastLog.donor_id == donor.id)
+        )
+        existing_log = (await db.execute(stmt_log)).scalar_one_or_none()
+        if not existing_log:
+            new_log = BroadcastLog(
+                request_id=req.id,
+                donor_id=donor.id,
+                distance_km=dist,
+                status="SENT",
+                sent_at=now
+            )
+            db.add(new_log)
+            donor.last_broadcast_at = now
+            notified_donor_user_ids.append(donor.user_id)
+            notified_count += 1
+    if notified_count > 0:
+        await db.commit()
+        await notification_provider.send_broadcast_alert(
+            notified_donor_user_ids,
+            {
+                "requestId": req.id,
+                "bloodGroup": req.blood_group,
+                "units": max(req.units_needed - req.units_committed - req.units_fulfilled, 0),
+                "hospital": req.hospital_name,
+                "urgency": "CRITICAL_EMERGENCY",
+                "location": {"lat": req.latitude, "lng": req.longitude}
+            }
+        )
+
+    return {
+        "message": f"Request {request_id} escalated to CRITICAL_EMERGENCY",
+        "auto_broadcast_sent_to": notified_count
+    }
 
 @router.get("/telemetry", response_model=SystemTelemetry)
 async def get_system_telemetry(
